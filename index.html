@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- Cáscara de Arandu (ARLE S.A.), 15/12/2026: abre la app de Apps Script a pantalla completa con fondo propio,
+     para que el iPhone no muestre las franjas blancas de la página de Google. No guarda datos de la empresa:
+     solo copia lo que la app guarda en el celular (PIN, cargas sin señal, aspecto), porque Safari lo borra al cerrar. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="ARANDU PRUEBA">
+<meta name="application-name" content="ARANDU PRUEBA">
+<meta name="theme-color" content="#0e1210">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" type="image/png" href="icono-192.png">
+<title>ARANDU PRUEBA</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1210; overflow: hidden; }
+  #arriba, #abajo { position: fixed; left: 0; right: 0; background: #0e1210; z-index: 1; }
+  #arriba { top: 0; height: env(safe-area-inset-top, 0px); }
+  #abajo { bottom: 0; height: env(safe-area-inset-bottom, 0px); }
+  #sonda { position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #diag { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 9; background: rgba(0,0,0,.82); color: #9fe39a; font: 600 15px -apple-system, system-ui, sans-serif;
+          padding: 12px 16px; border-radius: 12px; text-align: center; pointer-events: none; white-space: pre-line; }
+  #marco { position: fixed; z-index: 2; top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px);
+           left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
+  #app { display: block; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity .15s; }
+  #app.lista { opacity: 1; }
+  #aviso { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+           color: #6fcf5f; font: 600 17px -apple-system, system-ui, sans-serif; z-index: 0; text-align: center; padding: 24px; }
+  #aviso img { width: 72px; height: 72px; border-radius: 16px; }
+  #aviso p { margin: 0; color: #b9c4b5; font-weight: 400; font-size: 15px; max-width: 320px; }
+</style>
+</head>
+<body>
+<div id="arriba"></div><div id="abajo"></div><div id="sonda"></div><div id="diag" hidden></div>
+<div id="aviso"><img src="icono-180.png" alt=""><span id="txt">Cargando Arandu de PRUEBA…</span><p id="ayuda"></p></div>
+<div id="marco"><iframe id="app" title="Arandu" allow="web-share; clipboard-read; clipboard-write; fullscreen; camera; microphone; geolocation"></iframe></div>
+<script>
+(function () {
+  'use strict';
+  var PRE = 'arandu-prueba:';               // lo que guarda la app, copiado acá (más el final del id de la implementación)
+  var ID = 'cascara-prueba:id';              // implementación de Apps Script que se abre
+  var ADENTRO = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/; // marco donde corre la app de Apps Script
+  var app = document.getElementById('app');
+
+  function leer(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function poner(k, v) {
+    try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; }
+    catch (e) { // sin lugar: primero se sueltan las pantallas guardadas del día (la app hace lo mismo)
+      try { for (var i = localStorage.length - 1; i >= 0; i--) { var c = localStorage.key(i); if (c && c.indexOf(PRE + 'arandu_v|') === 0) localStorage.removeItem(c); } localStorage.setItem(k, v); return true; } catch (e2) { return false; }
+    }
+  }
+  function aviso(t, ayuda) { document.getElementById('txt').textContent = t; document.getElementById('ayuda').textContent = ayuda || ''; }
+
+  // Qué implementación abrir: la del enlace (?d=...) o la última que se abrió en este celular.
+  var q = new URLSearchParams(location.search), id = q.get('d') || leer(ID) || 'AKfycbzXada0_a6j_cgLkws7FkyH2BPP45h1NlIYwbGa3LXkXiabmsDeO3M_eEGDDc59_Ocq'; // la de prueba, si no viene en el enlace
+  if (!/^AKfy[A-Za-z0-9_-]{20,140}$/.test(id)) { aviso('Falta el enlace de Arandu', 'Abrí el enlace completo que te pasaron (termina en ?d=…) y agregalo a la pantalla de inicio desde ahí.'); return; }
+  poner(ID, id);
+  PRE += id.slice(-10) + ':'; // cada implementación (la real y la de prueba) guarda aparte
+
+  function esDeLaApp(w) { // el mensaje viene de un marco que está adentro del nuestro
+    var f = app.contentWindow;
+    for (var i = 0; i < 6 && w; i++) { if (w === f) return true; if (w === window) return false; try { w = w.parent; } catch (e) { return false; } }
+    return false;
+  }
+  function mostrar() { app.className = 'lista'; }
+
+  // PRUEBA 0.74 (16/12/2026): instalada como app, iOS 26 deja el alto de la página ~60 pt corto abajo. Se ubica todo en píxeles
+  // con el alto real de la pantalla (screen.height en modo app, en vertical) y lo que sobra abajo se pinta del color de abajo.
+  var ABAJO = 0, ALTO = 0, MEDIDA = '', APP74 = false;
+  var marco = document.getElementById('marco'), sonda = document.getElementById('sonda'), colAbajo = '#0e1210';
+  function ubicar() {
+    var cs = getComputedStyle(sonda), t = parseFloat(cs.paddingTop) || 0, b = parseFloat(cs.paddingBottom) || 0;
+    var ih = window.innerHeight, H = Math.max(ih, document.documentElement.clientHeight || 0);
+    var app0 = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    var vertical = window.innerWidth < window.innerHeight;
+    if (navigator.standalone === true && vertical && screen.height > H && screen.height - H < 140) H = screen.height; // solo iPhone instalado (en Android no hace falta)
+    marco.style.top = t + 'px'; marco.style.bottom = 'auto'; marco.style.height = Math.max(200, H - t - (APP74 ? 0 : b)) + 'px'; ABAJO = b; ALTO = H; // la app 0.74 o más nueva estira su barra hasta el borde
+    var ab = document.getElementById('abajo'); ab.style.bottom = 'auto'; ab.style.top = (H - b) + 'px'; ab.style.height = (b + 200) + 'px';
+    document.getElementById('arriba').style.height = t + 'px';
+    var d = document.getElementById('diag');
+    if (d && !d.hidden) d.textContent = 'Prueba B de pantalla\n' + (app0 ? 'modo app' : 'en Safari') + ' · pantalla ' + screen.width + '×' + screen.height +
+      '\nventana ' + window.innerWidth + '×' + ih + ' · usado ' + H + '\narriba ' + t + ' · abajo ' + b + (MEDIDA ? '\n' + MEDIDA : '');
+  }
+  ubicar();
+  window.addEventListener('resize', ubicar); window.addEventListener('orientationchange', function () { setTimeout(ubicar, 300); });
+  setTimeout(ubicar, 500); setTimeout(ubicar, 1500);
+  
+  function pintar(arriba, abajo) {
+    var ok = /^(#[0-9a-f]{3,8}|rgba?\([0-9., ]+\))$/i;
+    if (!ok.test(arriba || '')) return;
+    if (!ok.test(abajo || '')) abajo = arriba;
+    colAbajo = abajo; document.body.style.background = abajo; document.documentElement.style.background = abajo; // lo que quede por debajo, del color de abajo
+    document.getElementById('arriba').style.background = arriba;
+    document.getElementById('abajo').style.background = abajo;
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', arriba);
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (!ADENTRO.test(ev.origin) || !esDeLaApp(ev.source)) return;
+    var m = ev.data; if (!m || m.arandu !== 1) return;
+    if (m.tipo === 'hola') {
+      var datos = {};
+      try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PRE) === 0) datos[k.slice(PRE.length)] = localStorage.getItem(k); } } catch (e) { /* nada */ }
+      ev.source.postMessage({ arandu: 1, tipo: 'datos', datos: datos, pantalla: { abajo: ABAJO, alto: ALTO } }, ev.origin);
+      setTimeout(mostrar, 1200); // por si el color tarda
+    } else if (m.tipo === 'guardar' && typeof m.k === 'string' && m.k.length < 300) {
+      poner(PRE + m.k, m.v === null ? null : String(m.v));
+    } else if (m.tipo === 'medida') { // lo que mide la app por dentro (desde la 0.74): para la prueba
+      APP74 = true; MEDIDA = 'app ' + m.ih + ' · barra hasta ' + m.nav; ubicar();
+    } else if (m.tipo === 'color') {
+      pintar(m.arriba, m.abajo); setTimeout(mostrar, 80);
+    }
+  });
+
+  setTimeout(function () { mostrar(); }, 9000); // versión de la app sin puente o señal lenta: se muestra igual
+  app.src = 'https://script.google.com/macros/s/' + id + '/exec';
+})();
+</script>
+</body>
+</html>

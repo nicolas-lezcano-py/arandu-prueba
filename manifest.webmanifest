@@ -1,0 +1,22 @@
+{
+ "id": "/arandu-prueba/",
+ "name": "ARANDU PRUEBA",
+ "short_name": "ARANDU PRUEBA",
+ "start_url": "/arandu-prueba/?d=AKfycbzXada0_a6j_cgLkws7FkyH2BPP45h1NlIYwbGa3LXkXiabmsDeO3M_eEGDDc59_Ocq",
+ "scope": "/arandu-prueba/",
+ "display": "standalone",
+ "background_color": "#0e1210",
+ "theme_color": "#0e1210",
+ "icons": [
+  {
+   "src": "icono-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

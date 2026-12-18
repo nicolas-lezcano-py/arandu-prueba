@@ -30,15 +30,27 @@
            left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
   #app { display: block; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity .15s; }
   #app.lista { opacity: 1; }
-  #aviso { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-           color: #6fcf5f; font: 600 17px -apple-system, system-ui, sans-serif; z-index: 0; text-align: center; padding: 24px; }
-  #aviso img { width: 72px; height: 72px; border-radius: 16px; }
+  /* 0.85 (aprobado por Nicolás el 18/12/2026): portada de carga con la firma de Arandu, igual a la de adentro de la app */
+  #aviso { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+           color: #eef2ec; font: 600 17px -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; z-index: 0; text-align: center; padding: 24px; }
+  #aviso img { width: 76px; height: 76px; border-radius: 18px; margin-bottom: 6px; }
+  #aviso .n { font-size: 30px; font-weight: 800; letter-spacing: .14em; padding-left: .14em; }
+  #aviso .s { font-size: 15px; color: #b9c4b5; font-weight: 500; }
+  #aviso .b { width: 180px; height: 3px; border-radius: 3px; background: #22302a; overflow: hidden; margin-top: 22px; }
+  #aviso .b i { display: block; width: 40%; height: 100%; border-radius: 3px; background: #3fbf3f; animation: ini85 1.2s ease-in-out infinite; }
+  @keyframes ini85 { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  #txt { font-size: 13px; color: #8b978a; font-weight: 500; margin-top: 8px; }
+  #aviso.error .b { display: none; } #aviso.error #txt { font-size: 17px; color: #e8ede6; font-weight: 700; margin-top: 18px; } /* error: sin barra y con el texto destacado */
+  #firma { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 2px; align-items: center;
+           font-size: 11.5px; line-height: 1.45; color: #8b978a; font-weight: 500; padding: 0 16px; }
+  #firma span { display: inline-block; }
+  @media (max-width: 700px) { #firma { font-size: 10.5px; } }
   #aviso p { margin: 0; color: #b9c4b5; font-weight: 400; font-size: 15px; max-width: 320px; }
 </style>
 </head>
 <body>
 <div id="arriba"></div><div id="abajo"></div><div id="sonda"></div><div id="diag" hidden></div>
-<div id="aviso"><img src="icono-180.png" alt=""><span id="txt">Cargando Arandu de PRUEBA…</span><p id="ayuda"></p></div>
+<div id="aviso"><img src="icono-180.png" alt=""><div class="n">ARANDU</div><div class="s">Sistema de gestión de ARLE S.A.</div><div class="b"><i></i></div><span id="txt">Iniciando el sistema de PRUEBA…</span><p id="ayuda"></p><div id="firma"><div><span id="ver">Arandu</span><span>&nbsp;·&nbsp;Diseñado y desarrollado por Nicolás Lezcano</span></div><div><span>Software de uso exclusivo de ARLE S.A.</span> <span>© 2026. Todos los derechos reservados.</span></div></div></div>
 <div id="marco"><iframe id="app" title="Arandu" allow="web-share; clipboard-read; clipboard-write; fullscreen; camera; microphone; geolocation"></iframe></div>
 <script>
 (function () {
@@ -55,13 +67,15 @@
       try { for (var i = localStorage.length - 1; i >= 0; i--) { var c = localStorage.key(i); if (c && c.indexOf(PRE + 'arandu_v|') === 0) localStorage.removeItem(c); } localStorage.setItem(k, v); return true; } catch (e2) { return false; }
     }
   }
-  function aviso(t, ayuda) { document.getElementById('txt').textContent = t; document.getElementById('ayuda').textContent = ayuda || ''; }
+  function aviso(t, ayuda) { document.getElementById('aviso').classList.add('error'); document.getElementById('txt').textContent = t; document.getElementById('ayuda').textContent = ayuda || ''; }
 
   // Qué implementación abrir: la del enlace (?d=...) o la última que se abrió en este celular.
   var q = new URLSearchParams(location.search), id = q.get('d') || leer(ID) || 'AKfycbzXada0_a6j_cgLkws7FkyH2BPP45h1NlIYwbGa3LXkXiabmsDeO3M_eEGDDc59_Ocq'; // la de prueba, si no viene en el enlace
-  if (!/^AKfy[A-Za-z0-9_-]{20,140}$/.test(id)) { aviso('Falta el enlace de Arandu', 'Abrí el enlace completo que te pasaron (termina en ?d=…) y agregalo a la pantalla de inicio desde ahí.'); return; }
+  if (!/^AKfy[A-Za-z0-9_-]{20,140}$/.test(id)) { aviso('Falta el enlace de Arandu', 'Abrir el enlace completo de Arandu (termina en ?d=…) y agregarlo a la pantalla de inicio desde ahí.'); return; }
   poner(ID, id);
   PRE += id.slice(-10) + ':'; // cada implementación (la real y la de prueba) guarda aparte
+  var ver85 = leer(PRE + 'arandu_ver85'); // 0.85: la última versión que abrió este equipo (la guarda la app); la primera vez, «Arandu» sin número
+  if (/^\d+\.\d+$/.test(ver85 || '')) document.getElementById('ver').textContent = 'Arandu ' + ver85;
 
   function esDeLaApp(w) { // el mensaje viene de un marco que está adentro del nuestro
     var f = app.contentWindow;

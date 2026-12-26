@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <!-- Cáscara de Arandu (ARLE S.A.), 15/12/2026: abre la app de Apps Script a pantalla completa con fondo propio,
-     para que el iPhone no muestre las franjas blancas de la página de Google. No guarda datos de la empresa:
-     solo copia lo que la app guarda en el celular (PIN, cargas sin señal, aspecto), porque Safari lo borra al cerrar. -->
+     para que el iPhone no muestre las franjas blancas de la página de Google. Guarda lo que la app
+     guarda en el celular (sesión, cargas sin señal, aspecto y, en el iPhone de un director, la copia de datos), porque Safari lo borra al cerrar. Esta página no trae ningún dato de la empresa. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -78,7 +78,7 @@
   var d = new URLSearchParams(location.search).get('d'), id = d || PROPIA;
   if (id !== PROPIA) {
     aviso('Este enlace no es de Arandu', 'No ingresar el PIN desde ese enlace. Para entrar al sistema:');
-    var ir = document.createElement('a'); ir.id = 'abrir'; ir.textContent = 'Abrir Arandu'; ir.href = '?d=' + PROPIA; document.getElementById('ayuda').after(ir);
+    var ir = document.createElement('a'); ir.id = 'abrir'; ir.textContent = 'Abrir ARANDU PRUEBA'; ir.href = '?d=' + PROPIA; document.getElementById('ayuda').after(ir);
     return;
   }
   poner(ID, id);
@@ -92,6 +92,77 @@
     return false;
   }
   function mostrar() { app.className = 'lista'; }
+
+  /* ---------- La copia de datos de «Arandu al instante», solo en iPhone y iPad ----------
+   * Safari borra lo que guarda la app (una página metida en otra) cada vez que se cierra; lo de esta página lo conserva. La app manda acá su copia y la pide al abrir.
+   * Una base por implementación. Se guarda y se entrega solo mientras la sesión guardada en este equipo sea la misma con la que se armó (cab.tok). Se borra al salir, al cambiar
+   * de sesión, al abrir sin sesión y a los 7 días sin uso, aunque la app no llegue a cargar. Partes: 'cab' (de quién es y qué trae), 'motor' (el programa) y 'h:<hoja>'. */
+  var COPIA_DIAS = 7, INICIO = Date.now();
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // el iPad se presenta como Mac
+  var COPIA = IOS && !!window.indexedDB, cola = Promise.resolve(), antes = null; // antes: la copia que se va leyendo mientras Google entrega la página
+
+  function turno(f) { var p = cola.then(f); cola = p.catch(function () { /* el que pidió recibe el error; la fila sigue */ }); return p; } // de a uno y en orden: lo que se borra queda borrado
+  function base(modo, f) {
+    return new Promise(function (ok, ko) {
+      var r = indexedDB.open('arandu-copia:' + id.slice(-10), 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('p'); };
+      r.onerror = function () { ko(r.error); };
+      r.onsuccess = function () {
+        var db = r.result, sale, tx;
+        try {
+          tx = db.transaction('p', modo);
+          tx.oncomplete = function () { db.close(); ok(sale); };
+          tx.onabort = tx.onerror = function () { db.close(); ko(tx.error || new Error('no se guardó')); };
+          f(tx.objectStore('p'), function (v) { sale = v; });
+        } catch (e) { try { tx.abort(); } catch (e2) { /* no llegó a empezar */ } db.close(); ko(e); } // a medias, nada: queda lo que había
+      };
+    });
+  }
+  function sesion() { return String(leer(PRE + 'arle_token') || '').slice(-12); }
+  function vale(cab) { var s = sesion(), t = Date.now() - (cab && cab.uso || 0); return !!(cab && s && cab.tok === s && t < COPIA_DIAS * 864e5 && t > -864e5); }
+  function copiaBorrar() { antes = null; return turno(function () { return base('readwrite', function (st) { st.clear(); }); }); }
+  function copiaLeer() {
+    return turno(function () {
+      return base('readwrite', function (st, da) {
+        da(null);
+        st.get('cab').onsuccess = function () {
+          var cab = this.result;
+          if (!vale(cab)) { st.clear(); return; }
+          var v = { cab: cab, motor: null, hojas: {} };
+          st.openCursor().onsuccess = function () {
+            var c = this.result;
+            if (c) { if (c.key === 'motor') v.motor = c.value; else if (c.key.indexOf('h:') === 0) v.hojas[c.key.slice(2)] = c.value; c.continue(); return; }
+            if (v.motor && (cab.lista || []).every(function (n) { return Object.prototype.hasOwnProperty.call(v.hojas, n); })) da(v); else st.clear(); // incompleta: no sirve
+          };
+        };
+      });
+    });
+  }
+  /** m.serie: el número de este envío. Con m.todo se guarda entera; si no, llega solo lo que cambió y vale únicamente si lo último guardado es m.sobre: con dos pestañas
+   *  abiertas, la que quedó atrás no pisa lo de la otra (manda la suya entera). */
+  function copiaPoner(m) {
+    antes = null;
+    return turno(function () {
+      if (!vale(m.cab)) return 'sesion';
+      return base('readwrite', function (st, da) {
+        var guarda = function () {
+          try {
+            Object.keys(m.hojas || {}).forEach(function (n) { st.put(m.hojas[n], 'h:' + n); });
+            (m.quitar || []).forEach(function (n) { st.delete('h:' + n); });
+            if (m.motor) st.put(m.motor, 'motor');
+            m.cab.serie = m.serie; st.put(m.cab, 'cab'); da('ok');
+          } catch (e) { st.transaction.abort(); }
+        };
+        if (m.todo) { st.clear(); guarda(); }
+        else st.get('cab').onsuccess = function () { if (this.result && this.result.serie === m.sobre) guarda(); else da('serie'); };
+      });
+    });
+  }
+  if (COPIA) {
+    if (sesion()) { antes = copiaLeer(); antes.catch(function () { /* sin copia: la app baja los datos, como siempre */ }); } else copiaBorrar().catch(function () { /* nada */ });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* nada */ }); } catch (e) { /* nada */ }
+  }
+  function contestar(ev, m) { try { m.arandu = 1; ev.source.postMessage(m, ev.origin); } catch (e) { /* la app se recargó: ya nadie espera */ } }
 
   // PRUEBA 0.74 (16/12/2026): instalada como app, iOS 26 deja el alto de la página ~60 pt corto abajo. Se ubica todo en píxeles
   // con el alto real de la pantalla (screen.height en modo app, en vertical) y lo que sobra abajo se pinta del color de abajo.
@@ -130,10 +201,19 @@
     if (m.tipo === 'hola') {
       var datos = {};
       try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(PRE) === 0) datos[k.slice(PRE.length)] = localStorage.getItem(k); } } catch (e) { /* nada */ }
-      ev.source.postMessage({ arandu: 1, tipo: 'datos', datos: datos, pantalla: { abajo: ABAJO, alto: ALTO } }, ev.origin);
+      ev.source.postMessage({ arandu: 1, tipo: 'datos', datos: datos, copia: COPIA ? 1 : 0, t0: INICIO, pantalla: { abajo: ABAJO, alto: ALTO } }, ev.origin);
       setTimeout(mostrar, 1200); // por si el color tarda
     } else if (m.tipo === 'guardar' && typeof m.k === 'string' && m.k.length < 300) {
+      var tok0 = m.k === 'arle_token' ? sesion() : '';
       poner(PRE + m.k, m.v === null ? null : String(m.v));
+      if (COPIA && tok0 && tok0 !== sesion()) copiaBorrar().catch(function () { /* al abrir se vuelve a mirar */ }); // se cerró la sesión o entró otra persona
+    } else if (COPIA && m.tipo === 'copia.leer') {
+      var ya = antes || copiaLeer(); antes = null;
+      ya.catch(function () { return null; }).then(function (v) { contestar(ev, { tipo: 'copia.datos', n: m.n, v: v && vale(v.cab) ? v : null }); });
+    } else if (COPIA && m.tipo === 'copia.poner' && m.cab) {
+      copiaPoner(m).catch(function () { return 'error'; }).then(function (r) { contestar(ev, { tipo: 'copia.hecho', n: m.n, r: r }); });
+    } else if (COPIA && m.tipo === 'copia.borrar') {
+      copiaBorrar().then(function () { return 'ok'; }, function () { return 'error'; }).then(function (r) { contestar(ev, { tipo: 'copia.hecho', n: m.n, r: r }); });
     } else if (m.tipo === 'medida') { // lo que mide la app por dentro (desde la 0.74): para la prueba
       APP74 = true; MEDIDA = 'app ' + m.ih + ' · barra hasta ' + m.nav; ubicar();
     } else if (m.tipo === 'color') {

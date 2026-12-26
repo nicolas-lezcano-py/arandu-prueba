@@ -40,12 +40,13 @@
   #aviso .b i { display: block; width: 40%; height: 100%; border-radius: 3px; background: #3fbf3f; animation: ini85 1.2s ease-in-out infinite; }
   @keyframes ini85 { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
   #txt { font-size: 13px; color: #8b978a; font-weight: 500; margin-top: 8px; }
-  #aviso.error .b { display: none; } #aviso.error #txt { font-size: 17px; color: #e8ede6; font-weight: 700; margin-top: 18px; } /* error: sin barra y con el texto destacado */
+  #aviso.error { z-index: 3; } #aviso.error .b { display: none; } #aviso.error #txt { font-size: 17px; color: #e8ede6; font-weight: 700; margin-top: 18px; } /* error: sin barra y con el texto destacado */
   #firma { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 2px; align-items: center;
            font-size: 11.5px; line-height: 1.45; color: #8b978a; font-weight: 500; padding: 0 16px; }
   #firma span { display: inline-block; }
   @media (max-width: 700px) { #firma { font-size: 10.5px; } }
   #aviso p { margin: 0; color: #b9c4b5; font-weight: 400; font-size: 15px; max-width: 320px; }
+  #abrir { margin-top: 14px; padding: 12px 22px; border-radius: 10px; background: #2f8f3a; color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -69,9 +70,17 @@
   }
   function aviso(t, ayuda) { document.getElementById('aviso').classList.add('error'); document.getElementById('txt').textContent = t; document.getElementById('ayuda').textContent = ayuda || ''; }
 
-  // Qué implementación abrir: la del enlace (?d=...) o la última que se abrió en este celular.
-  var q = new URLSearchParams(location.search), id = q.get('d') || leer(ID) || 'AKfycbzXada0_a6j_cgLkws7FkyH2BPP45h1NlIYwbGa3LXkXiabmsDeO3M_eEGDDc59_Ocq'; // la de prueba, si no viene en el enlace
-  if (!/^AKfy[A-Za-z0-9_-]{20,140}$/.test(id)) { aviso('Falta el enlace de Arandu', 'Abrir el enlace completo de Arandu (termina en ?d=…) y agregarlo a la pantalla de inicio desde ahí.'); return; }
+  // Metida en una página ajena no abre nada: esa página podría cambiar el marco de adentro por otra app y pedir lo guardado.
+  if (window.top !== window) { aviso('Arandu no se abre dentro de otra página', ''); return; }
+  // Qué implementación abrir: esta página abre solo la de prueba. Con cualquier otro id en el enlace no se abre nada: una página ajena se vería con el nombre y el ícono de Arandu.
+  // Sin id en el enlace (íconos viejos) abre la suya.
+  var PROPIA = 'AKfycbzXada0_a6j_cgLkws7FkyH2BPP45h1NlIYwbGa3LXkXiabmsDeO3M_eEGDDc59_Ocq';
+  var d = new URLSearchParams(location.search).get('d'), id = d || PROPIA;
+  if (id !== PROPIA) {
+    aviso('Este enlace no es de Arandu', 'No ingresar el PIN desde ese enlace. Para entrar al sistema:');
+    var ir = document.createElement('a'); ir.id = 'abrir'; ir.textContent = 'Abrir Arandu'; ir.href = '?d=' + PROPIA; document.getElementById('ayuda').after(ir);
+    return;
+  }
   poner(ID, id);
   PRE += id.slice(-10) + ':'; // cada implementación (la real y la de prueba) guarda aparte
   var ver85 = leer(PRE + 'arandu_ver85'); // 0.85: la última versión que abrió este equipo (la guarda la app); la primera vez, «Arandu» sin número
